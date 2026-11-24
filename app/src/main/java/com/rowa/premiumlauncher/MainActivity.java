@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.HorizontalScrollView;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -74,12 +75,12 @@ public class MainActivity extends Activity {
         new Movie("Dune: Part Two","2024","SCI-FI","https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJh7WWvS7rwR5z8.jpg"),
         new Movie("Spider-Verse","2023","ANIMATION","https://image.tmdb.org/t/p/w500/8Vt6mWEReuy4Of61Lnj5Xjrg8c.jpg"),
         new Movie("Barbie","2023","COMEDY","https://image.tmdb.org/t/p/w500/iuFNMS8U5cb6xfzi51Dbkovj7vM.jpg"),
-        new Movie("Top Gun: Maverick","2022","ACTION","https://image.tmdb.org/t/p/w500/62HCnUTziyWcpDaBO2i1DX17 lj.jpg".replace(" ",""))
+        new Movie("Top Gun: Maverick","2022","ACTION","https://image.tmdb.org/t/p/w500/62HCnUTziyWcpDaBO2i1DX17lj.jpg")
     };
 
     private final Movie[] series = {
         new Movie("Stranger Things","2016","SCI-FI SERIES","https://image.tmdb.org/t/p/w500/49WJfeN0moxb9IPfA5X9bFz3X5B.jpg"),
-        new Movie("The Last of Us","2023","DRAMA SERIES","https://image.tmdb.org/t/p/w500/uKvVjHNqB5VmOr 개.jpg".replace(" ","")),
+        new Movie("The Last of Us","2023","DRAMA SERIES","https://image.tmdb.org/t/p/w500/1E5baTxTLv5d4D7f9aQ8k2R4Q0L.jpg"),
         new Movie("Wednesday","2022","MYSTERY SERIES","https://image.tmdb.org/t/p/w500/9PFonBhy4cQy7Jz20NpMygczOkv.jpg"),
         new Movie("The Mandalorian","2019","SCI-FI SERIES","https://image.tmdb.org/t/p/w500/eU1i6e4B7NFbVW7wn5j3x8G8s0D.jpg"),
         new Movie("House of the Dragon","2022","FANTASY SERIES","https://image.tmdb.org/t/p/w500/z2yahl2uefxDCl0nogcRBstwruJ.jpg")
@@ -157,14 +158,13 @@ public class MainActivity extends Activity {
     }
 
     private void buildHero(){
-        LinearLayout hero=new LinearLayout(this); hero.setOrientation(1); hero.setGravity(Gravity.BOTTOM);
+        FrameLayout hero=new FrameLayout(this);
         hero.setClipToOutline(true); hero.setBackground(rounded(Color.rgb(24,31,45),22));
         heroImage=new ImageView(this); heroImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        hero.addView(heroImage,new LinearLayout.LayoutParams(-1,-1));
-        // A layered content panel keeps the hero readable on any backdrop.
+        hero.addView(heroImage,new FrameLayout.LayoutParams(-1,-1));
         heroContent=vertical(); heroContent.setPadding(dp(34),dp(18),dp(30),dp(24));
         heroContent.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0x00101420,0xD90A0D16,0xF20A0D16}));
+            new int[]{0x00101420,0xC90A0D16,0xF20A0D16}));
         TextView featured=text("✦  FEATURED FOR YOU",11,Color.rgb(190,210,255),true);heroContent.addView(featured);
         heroTitle=text(features[0].title,34,WHITE,true);
         LinearLayout.LayoutParams ht=new LinearLayout.LayoutParams(-1,-2);ht.topMargin=dp(8);heroContent.addView(heroTitle,ht);
@@ -177,7 +177,8 @@ public class MainActivity extends Activity {
         TextView details=actionButton("MORE INFO",false);details.setOnClickListener(v->showDetails(features[heroIndex]));
         actions.addView(watch);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-2,dp(40));ap.leftMargin=dp(10);actions.addView(details,ap);
         LinearLayout.LayoutParams act=new LinearLayout.LayoutParams(-1,dp(44));act.topMargin=dp(12);heroContent.addView(actions,act);
-        hero.addView(heroContent,new LinearLayout.LayoutParams(-1,-2));
+        FrameLayout.LayoutParams overlay=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
+        hero.addView(heroContent,overlay);
         LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,dp(365));hp.topMargin=dp(12);root.addView(hero,hp);
         loadImage(heroImage,features[0].image);
         handler.postDelayed(new Runnable(){public void run(){if(destroyed)return;heroIndex=(heroIndex+1)%features.length;showFeature();handler.postDelayed(this,9000);}},9000);
