@@ -51,7 +51,8 @@ public class MainActivity extends Activity {
     }
     void addLabel(LinearLayout r,String s){TextView t=label(s,16);t.setTypeface(null,1);t.setPadding(0,dp(18),0,dp(5));r.addView(t);}
     CheckBox check(LinearLayout r,String s,boolean val){CheckBox c=new CheckBox(this);c.setText(s);c.setTextColor(Color.WHITE);c.setTextSize(16);c.setChecked(val);c.setFocusable(true);c.setFocusableInTouchMode(true);c.setMinHeight(dp(48));r.addView(c);return c;}
-    Button button(String s){Button b=new Button(this);b.setText(s);b.setTextSize(15);b.setAllCaps(false);b.setFocusable(true);b.setFocusableInTouchMode(true);b.setBackground(rounded(Color.rgb(38,52,72),10));b.setOnFocusChangeListener((v,f)->v.setBackground(rounded(f?Color.rgb(65,105,153):Color.rgb(38,52,72),10)));return b;}
+    android.graphics.drawable.GradientDrawable makeButtonBg(int color){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(dp(10));return d;}
+    Button button(String s){Button b=new Button(this);b.setText(s);b.setTextSize(15);b.setAllCaps(false);b.setFocusable(true);b.setFocusableInTouchMode(true);b.setBackground(makeButtonBg(Color.rgb(38,52,72)));b.setOnFocusChangeListener((v,f)->v.setBackground(makeButtonBg(f?Color.rgb(65,105,153):Color.rgb(38,52,72))));return b;}
     void startPanel(){
         if(!Settings.canDrawOverlays(this)){Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));startActivityForResult(i,50);return;}
         saveAndStart();
