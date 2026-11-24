@@ -116,6 +116,12 @@ public class MainActivity extends Activity {
         buildHero();
         addMovieRow("TRENDING MOVIES","Popular picks for your big screen",trending);
         addMovieRow("TOP TV SHOWS & SERIES","Binge-worthy stories",series);
+        addMovieRow("FREE TO WATCH","Free entertainment picks",new Movie[]{
+            new Movie("The Martian","2015","SCI-FI","https://image.tmdb.org/t/p/w500/5aGhaIH3.jpg"),
+            new Movie("The Pursuit of Happyness","2006","DRAMA","https://image.tmdb.org/t/p/w500/lBYOKAMykEB0hV8l3XCM8u6g1kM.jpg"),
+            new Movie("Paddington","2014","FAMILY","https://image.tmdb.org/t/p/w500/sd6pR7s4f9T9jY7s7M7Xk6Q7p0x.jpg")
+        });
+        addMovieRow("MOVIES TO RENT OR BUY","Explore popular movie picks",trending);
         addAppRow();
         addMovieRow("YOUR WATCHLIST","Titles to come back to",new Movie[]{
             new Movie("Interstellar","2014","SCI-FI","https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg"),
