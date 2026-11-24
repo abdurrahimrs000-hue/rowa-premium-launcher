@@ -6,9 +6,12 @@ import android.os.Handler;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,324 +20,270 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.content.SharedPreferences;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
-    private static final int BG = Color.rgb(7, 10, 18);
-    private static final int PANEL = Color.rgb(20, 28, 43);
-    private static final int PANEL_FOCUS = Color.rgb(45, 69, 105);
-    private static final int WHITE = Color.rgb(246, 248, 252);
-    private static final int MUTED = Color.rgb(160, 174, 197);
+    private static final int BG = Color.rgb(10, 12, 19);
+    private static final int WHITE = Color.rgb(250, 250, 252);
+    private static final int MUTED = Color.rgb(190, 195, 207);
     private final Handler handler = new Handler();
-    private TextView clock;
-    private LinearLayout root;
+    private final ExecutorService images = Executors.newFixedThreadPool(4);
+    private SharedPreferences prefs;
+    private LinearLayout root, heroContent, tabRow;
     private ScrollView page;
-    private SharedPreferences history;
+    private TextView dateClock, heroTitle, heroDescription;
+    private ImageView heroImage;
+    private int heroIndex = 0;
+    private boolean destroyed = false;
 
-    private final Runnable clockTick = new Runnable() {
-        @Override public void run() {
-            if (clock != null) {
-                String d = new SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(new Date());
-                String t = new SimpleDateFormat("hh:mm a", Locale.getDefault()).format(new Date());
-                clock.setText(d + "   •   " + t);
-                handler.postDelayed(this, 30000);
-            }
+    private static class Feature {
+        String title, subtitle, overview, image, year, genre;
+        Feature(String t,String s,String o,String i,String y,String g) {
+            title=t; subtitle=s; overview=o; image=i; year=y; genre=g;
         }
+    }
+
+    private final Feature[] features = new Feature[] {
+        new Feature("DUNE: PART TWO","THE DESERT IS CALLING","Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators who destroyed his family.","https://image.tmdb.org/t/p/original/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg","2024","SCI-FI  •  ADVENTURE"),
+        new Feature("INTERSTELLAR","GO BEYOND THE UNKNOWN","A team of explorers travels beyond this galaxy to discover whether mankind has a future among the stars.","https://image.tmdb.org/t/p/original/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg","2014","SCI-FI  •  DRAMA"),
+        new Feature("SPIDER-MAN: ACROSS THE SPIDER-VERSE","ENTER THE MULTIVERSE","Miles Morales swings into a multiverse of possibilities in an extraordinary animated adventure.","https://image.tmdb.org/t/p/original/8Vt6mWEReuy4Of61Lnj5Xjrg8c.jpg","2023","ANIMATION  •  ACTION")
+    };
+
+    private static class Movie {
+        String title, year, tag, image;
+        Movie(String t,String y,String g,String i){title=t;year=y;tag=g;image=i;}
+    }
+
+    private final Movie[] trending = {
+        new Movie("Oppenheimer","2023","DRAMA","https://image.tmdb.org/t/p/w500/ptpr0kGAckfQkJeJIt8st5dglvd.jpg"),
+        new Movie("The Batman","2022","ACTION","https://image.tmdb.org/t/p/w500/74xTEgt7R36Fpooo50r9T25onhq.jpg"),
+        new Movie("Dune: Part Two","2024","SCI-FI","https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJh7WWvS7rwR5z8.jpg"),
+        new Movie("Spider-Verse","2023","ANIMATION","https://image.tmdb.org/t/p/w500/8Vt6mWEReuy4Of61Lnj5Xjrg8c.jpg"),
+        new Movie("Barbie","2023","COMEDY","https://image.tmdb.org/t/p/w500/iuFNMS8U5cb6xfzi51Dbkovj7vM.jpg"),
+        new Movie("Top Gun: Maverick","2022","ACTION","https://image.tmdb.org/t/p/w500/62HCnUTziyWcpDaBO2i1DX17 lj.jpg".replace(" ",""))
+    };
+
+    private final Movie[] series = {
+        new Movie("Stranger Things","2016","SCI-FI SERIES","https://image.tmdb.org/t/p/w500/49WJfeN0moxb9IPfA5X9bFz3X5B.jpg"),
+        new Movie("The Last of Us","2023","DRAMA SERIES","https://image.tmdb.org/t/p/w500/uKvVjHNqB5VmOr 개.jpg".replace(" ","")),
+        new Movie("Wednesday","2022","MYSTERY SERIES","https://image.tmdb.org/t/p/w500/9PFonBhy4cQy7Jz20NpMygczOkv.jpg"),
+        new Movie("The Mandalorian","2019","SCI-FI SERIES","https://image.tmdb.org/t/p/w500/eU1i6e4B7NFbVW7wn5j3x8G8s0D.jpg"),
+        new Movie("House of the Dragon","2022","FANTASY SERIES","https://image.tmdb.org/t/p/w500/z2yahl2uefxDCl0nogcRBstwruJ.jpg")
     };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-        history = getSharedPreferences("recent_apps", MODE_PRIVATE);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN |
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        prefs = getSharedPreferences("rowa_home", MODE_PRIVATE);
         buildHome();
     }
 
-    private int dp(float v) {
-        return (int)(v * getResources().getDisplayMetrics().density + 0.5f);
+    private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
+    private GradientDrawable rounded(int color,int radius){
+        GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d;
     }
-
-    private GradientDrawable shape(int color, int radius) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(dp(radius));
-        return d;
+    private TextView text(String s,int size,int color,boolean bold){
+        TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        t.setGravity(Gravity.CENTER_VERTICAL); return t;
     }
+    private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
+    private LinearLayout horizontal(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
 
-    private TextView label(String s, int size, int color, boolean bold) {
-        TextView v = new TextView(this);
-        v.setText(s);
-        v.setTextSize(size);
-        v.setTextColor(color);
-        if (bold) v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        v.setGravity(Gravity.CENTER_VERTICAL);
-        return v;
-    }
-
-    private LinearLayout column() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        return l;
-    }
-
-    private LinearLayout row() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.HORIZONTAL);
-        l.setGravity(Gravity.CENTER_VERTICAL);
-        return l;
-    }
-
-    private void buildHome() {
-        page = new ScrollView(this);
-        page.setFillViewport(true);
+    private void buildHome(){
+        destroyed=false;
+        page=new ScrollView(this); page.setFillViewport(true); page.setVerticalScrollBarEnabled(false);
         page.setBackgroundColor(BG);
-        page.setVerticalScrollBarEnabled(false);
-        root = column();
-        root.setPadding(dp(42), dp(22), dp(42), dp(30));
-        page.addView(root);
-        setContentView(page);
+        root=vertical(); root.setPadding(dp(38),dp(16),dp(38),dp(38)); page.addView(root); setContentView(page);
+        buildTopBar();
+        buildHero();
+        addMovieRow("TRENDING MOVIES","Popular picks for your big screen",trending);
+        addMovieRow("TOP TV SHOWS & SERIES","Binge-worthy stories",series);
+        addAppRow();
+        addMovieRow("YOUR WATCHLIST","Titles to come back to",new Movie[]{
+            new Movie("Interstellar","2014","SCI-FI","https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg"),
+            new Movie("Dune: Part Two","2024","ADVENTURE","https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJh7WWvS7rwR5z8.jpg"),
+            new Movie("The Batman","2022","ACTION","https://image.tmdb.org/t/p/w500/74xTEgt7R36Fpooo50r9T25onhq.jpg")
+        });
+        TextView footer=text("ROWA CINEMA HOME     •     CONTENT ARTWORK REQUIRES INTERNET",10,Color.GRAY,true);
+        footer.setGravity(Gravity.CENTER); LinearLayout.LayoutParams f=new LinearLayout.LayoutParams(-1,dp(40)); f.topMargin=dp(18); root.addView(footer,f);
+    }
 
-        LinearLayout top = row();
-        LinearLayout brand = row();
-        TextView logo = label("ROWA", 25, WHITE, true);
-        TextView premium = label("  CINEMA", 12, Color.rgb(137, 184, 255), true);
-        brand.addView(logo);
-        brand.addView(premium);
-        top.addView(brand, new LinearLayout.LayoutParams(0, dp(44), 1));
-        clock = label("", 15, WHITE, true);
-        top.addView(clock);
+    private void buildTopBar(){
+        LinearLayout top=horizontal();
+        TextView logo=text("Google TV",25,WHITE,true);
+        top.addView(logo,new LinearLayout.LayoutParams(-2,dp(46)));
+        TextView mark=text("  •  ROWA EDITION",10,Color.rgb(153,181,233),true);
+        top.addView(mark);
+        View gap=new View(this);top.addView(gap,new LinearLayout.LayoutParams(0,1,1));
+        tabRow=horizontal();
+        String[] tabs={"FOR YOU","MOVIES","SHOWS","APPS","LIBRARY"};
+        for(int i=0;i<tabs.length;i++){
+            final String tab=tabs[i];
+            TextView item=text(tab,12,i==0?WHITE:MUTED,true); item.setGravity(Gravity.CENTER);
+            item.setPadding(dp(13),dp(8),dp(13),dp(8)); item.setFocusable(true);
+            item.setBackground(rounded(i==0?Color.rgb(50,66,94):Color.TRANSPARENT,20));
+            item.setOnFocusChangeListener((v,focus)->v.setBackground(rounded(focus?Color.rgb(50,66,94):(tab.equals("FOR YOU")?Color.rgb(50,66,94):Color.TRANSPARENT),20)));
+            item.setOnClickListener(v->selectTab(tab));
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(38));p.leftMargin=dp(3);tabRow.addView(item,p);
+        }
+        top.addView(tabRow);
+        dateClock=text("",12,MUTED,false);dateClock.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(150),dp(42));cp.leftMargin=dp(18);top.addView(dateClock,cp);
         root.addView(top);
-        clockTick.run();
-
-        addNavigation();
-        addHero();
-        addSection("YOUR FAVORITES", "Quick access to your entertainment", getFavoriteApps());
-        addSection("RECENTLY OPENED", "Apps launched from ROWA Home", getRecentApps());
-        addSection("ALL APPS", "Every compatible app installed on this TV", getAllApps());
-
-        LinearLayout footer = row();
-        footer.setGravity(Gravity.CENTER);
-        TextView foot = label("ROWA PREMIUM  •  DESIGNED FOR YOUR TV", 10, MUTED, true);
-        footer.addView(foot);
-        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, dp(42));
-        fp.topMargin = dp(20);
-        root.addView(footer, fp);
+        updateClock();
     }
 
-    private void addNavigation() {
-        LinearLayout nav = row();
-        nav.setPadding(0, dp(15), 0, dp(2));
-        addNavItem(nav, "HOME", true, null);
-        addNavItem(nav, "APPS", false, () -> focusSection(2));
-        addNavItem(nav, "SETTINGS", false, () -> openSettings());
-        root.addView(nav);
+    private void updateClock(){
+        if(dateClock==null)return;
+        dateClock.setText(new SimpleDateFormat("EEE, dd MMM  •  hh:mm a",Locale.getDefault()).format(new Date()));
+        handler.postDelayed(()->{if(!destroyed)updateClock();},30000);
     }
 
-    private void addNavItem(LinearLayout nav, String name, boolean selected, Runnable action) {
-        TextView item = label(name, 12, selected ? WHITE : MUTED, true);
-        item.setGravity(Gravity.CENTER);
-        item.setFocusable(true);
-        item.setPadding(dp(17), dp(8), dp(17), dp(8));
-        item.setBackground(shape(selected ? PANEL_FOCUS : Color.TRANSPARENT, 18));
-        item.setOnFocusChangeListener((v, f) -> {
-            v.setBackground(shape(f ? PANEL_FOCUS : (selected ? PANEL_FOCUS : Color.TRANSPARENT), 18));
-            v.setScaleX(f ? 1.06f : 1f);
-            v.setScaleY(f ? 1.06f : 1f);
-        });
-        if (action != null) item.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(38));
-        p.rightMargin = dp(8);
-        nav.addView(item, p);
+    private void buildHero(){
+        LinearLayout hero=new LinearLayout(this); hero.setOrientation(1); hero.setGravity(Gravity.BOTTOM);
+        hero.setClipToOutline(true); hero.setBackground(rounded(Color.rgb(24,31,45),22));
+        heroImage=new ImageView(this); heroImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        hero.addView(heroImage,new LinearLayout.LayoutParams(-1,-1));
+        // A layered content panel keeps the hero readable on any backdrop.
+        heroContent=vertical(); heroContent.setPadding(dp(34),dp(18),dp(30),dp(24));
+        heroContent.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0x00101420,0xD90A0D16,0xF20A0D16}));
+        TextView featured=text("✦  FEATURED FOR YOU",11,Color.rgb(190,210,255),true);heroContent.addView(featured);
+        heroTitle=text(features[0].title,34,WHITE,true);
+        LinearLayout.LayoutParams ht=new LinearLayout.LayoutParams(-1,-2);ht.topMargin=dp(8);heroContent.addView(heroTitle,ht);
+        heroDescription=text(features[0].overview,13,Color.rgb(225,228,235),false);heroDescription.setMaxLines(2);
+        LinearLayout.LayoutParams hd=new LinearLayout.LayoutParams(dp(590),-2);hd.topMargin=dp(5);heroContent.addView(heroDescription,hd);
+        TextView meta=text(features[0].year+"   •   "+features[0].genre,11,Color.rgb(195,205,220),true);
+        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(25));mp.topMargin=dp(5);heroContent.addView(meta,mp);
+        LinearLayout actions=horizontal();
+        TextView watch=actionButton("▶  WATCH TRAILER",true);watch.setOnClickListener(v->openTrailer(features[heroIndex].title));
+        TextView details=actionButton("MORE INFO",false);details.setOnClickListener(v->showDetails(features[heroIndex]));
+        actions.addView(watch);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-2,dp(40));ap.leftMargin=dp(10);actions.addView(details,ap);
+        LinearLayout.LayoutParams act=new LinearLayout.LayoutParams(-1,dp(44));act.topMargin=dp(12);heroContent.addView(actions,act);
+        hero.addView(heroContent,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,dp(365));hp.topMargin=dp(12);root.addView(hero,hp);
+        loadImage(heroImage,features[0].image);
+        handler.postDelayed(new Runnable(){public void run(){if(destroyed)return;heroIndex=(heroIndex+1)%features.length;showFeature();handler.postDelayed(this,9000);}},9000);
     }
 
-    private void addHero() {
-        LinearLayout hero = column();
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{Color.rgb(34, 57, 91), Color.rgb(14, 24, 43), Color.rgb(62, 36, 61)});
-        bg.setCornerRadius(dp(24));
-        hero.setBackground(bg);
-        hero.setPadding(dp(32), dp(24), dp(32), dp(24));
-        hero.setFocusable(false);
-
-        TextView eyebrow = label("A BETTER WAY TO WATCH", 11, Color.rgb(173, 204, 255), true);
-        hero.addView(eyebrow);
-        TextView title = label("Your entertainment.\nOne beautiful home.", 31, WHITE, true);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
-        tp.topMargin = dp(9);
-        hero.addView(title, tp);
-        TextView desc = label("Launch your favorite apps, pick up where you left off, and enjoy a cleaner TV experience.", 14, Color.rgb(205, 215, 231), false);
-        LinearLayout.LayoutParams dp1 = new LinearLayout.LayoutParams(-1, -2);
-        dp1.topMargin = dp(8);
-        hero.addView(desc, dp1);
-
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, dp(208));
-        hp.topMargin = dp(16);
-        root.addView(hero, hp);
+    private void showFeature(){
+        Feature f=features[heroIndex];heroTitle.setText(f.title);heroDescription.setText(f.overview);
+        loadImage(heroImage,f.image);
+        if(heroContent.getChildCount()>3 && heroContent.getChildAt(3) instanceof TextView)
+            ((TextView)heroContent.getChildAt(3)).setText(f.year+"   •   "+f.genre);
     }
 
-    private void addSection(String heading, String subtitle, List<ResolveInfo> apps) {
-        LinearLayout header = column();
-        TextView h = label(heading, 17, WHITE, true);
-        header.addView(h);
-        TextView sub = label(subtitle, 11, MUTED, false);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-        sp.topMargin = dp(2);
-        header.addView(sub, sp);
-        LinearLayout.LayoutParams sh = new LinearLayout.LayoutParams(-1, -2);
-        sh.topMargin = dp(21);
-        root.addView(header, sh);
-
-        if (apps.isEmpty()) {
-            TextView empty = label("No apps to show yet.", 13, MUTED, false);
-            LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, dp(48));
-            root.addView(empty, ep);
-            return;
-        }
-
-        HorizontalScrollView hsv = new HorizontalScrollView(this);
-        hsv.setHorizontalScrollBarEnabled(false);
-        LinearLayout cards = row();
-        cards.setPadding(dp(4), dp(13), dp(12), dp(14));
-        for (ResolveInfo app : apps) cards.addView(appCard(app));
-        hsv.addView(cards);
-        root.addView(hsv, new LinearLayout.LayoutParams(-1, dp(130)));
+    private TextView actionButton(String title,boolean primary){
+        TextView t=text(title,11,primary?Color.BLACK:WHITE,true);t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(18),0,dp(18),0);t.setFocusable(true);
+        t.setBackground(rounded(primary?WHITE:0x55333B4D,22));
+        t.setOnFocusChangeListener((v,f)->{v.setScaleX(f?1.05f:1f);v.setScaleY(f?1.05f:1f);});
+        return t;
     }
 
-    private List<ResolveInfo> queryApps() {
-        PackageManager pm = getPackageManager();
-        Intent i = new Intent(Intent.ACTION_MAIN);
-        i.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
-        List<ResolveInfo> apps = new ArrayList<>(pm.queryIntentActivities(i, 0));
-        if (apps.isEmpty()) {
-            Intent fallback = new Intent(Intent.ACTION_MAIN);
-            fallback.addCategory(Intent.CATEGORY_LAUNCHER);
-            apps = new ArrayList<>(pm.queryIntentActivities(fallback, 0));
-        }
-        Collections.sort(apps, (a, b) -> a.loadLabel(pm).toString().compareToIgnoreCase(b.loadLabel(pm).toString()));
-        return apps;
+    private void addMovieRow(String heading,String sub,Movie[] movies){
+        LinearLayout header=vertical();TextView h=text(heading,18,WHITE,true);header.addView(h);
+        TextView s=text(sub,11,MUTED,false);LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(-1,-2);sl.topMargin=dp(2);header.addView(s,sl);
+        LinearLayout.LayoutParams hl=new LinearLayout.LayoutParams(-1,-2);hl.topMargin=dp(24);root.addView(header,hl);
+        HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout cards=horizontal();cards.setPadding(dp(4),dp(13),dp(10),dp(13));
+        for(Movie movie:movies)cards.addView(movieCard(movie));
+        scroll.addView(cards);root.addView(scroll,new LinearLayout.LayoutParams(-1,dp(220)));
     }
 
-    private List<ResolveInfo> getAllApps() {
-        return queryApps();
-    }
-
-    private List<ResolveInfo> getFavoriteApps() {
-        List<ResolveInfo> all = queryApps();
-        List<ResolveInfo> out = new ArrayList<>();
-        String[] preferred = {"youtube", "netflix", "prime", "amazon", "disney", "hotstar", "plex", "tivimate", "iptv", "vlc"};
-        for (String key : preferred) {
-            for (ResolveInfo app : all) {
-                String name = app.loadLabel(getPackageManager()).toString().toLowerCase(Locale.ROOT);
-                String pkg = app.activityInfo.packageName.toLowerCase(Locale.ROOT);
-                if ((name.contains(key) || pkg.contains(key)) && !contains(out, app.activityInfo.packageName)) out.add(app);
-            }
-        }
-        for (ResolveInfo app : all) {
-            if (out.size() >= 10) break;
-            if (!contains(out, app.activityInfo.packageName)) out.add(app);
-        }
-        return out;
-    }
-
-    private List<ResolveInfo> getRecentApps() {
-        List<ResolveInfo> all = queryApps();
-        Set<String> recent = history.getStringSet("packages", new LinkedHashSet<String>());
-        List<ResolveInfo> out = new ArrayList<>();
-        for (String pkg : recent) {
-            for (ResolveInfo app : all) {
-                if (app.activityInfo.packageName.equals(pkg) && !contains(out, pkg)) out.add(app);
-            }
-        }
-        return out;
-    }
-
-    private boolean contains(List<ResolveInfo> list, String pkg) {
-        for (ResolveInfo r : list) if (r.activityInfo.packageName.equals(pkg)) return true;
-        return false;
-    }
-
-    private View appCard(final ResolveInfo app) {
-        LinearLayout card = column();
-        card.setGravity(Gravity.CENTER);
-        card.setFocusable(true);
-        card.setClickable(true);
-        card.setBackground(shape(PANEL, 17));
-        card.setPadding(dp(10), dp(8), dp(10), dp(8));
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(148), dp(102));
-        cp.rightMargin = dp(12);
-
-        ImageView icon = new ImageView(this);
-        try { icon.setImageDrawable(app.loadIcon(getPackageManager())); } catch (Exception ignored) {}
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        card.addView(icon, new LinearLayout.LayoutParams(dp(43), dp(43)));
-
-        TextView name = label(app.loadLabel(getPackageManager()).toString(), 12, WHITE, true);
-        name.setGravity(Gravity.CENTER);
-        name.setMaxLines(1);
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
-        np.topMargin = dp(7);
-        card.addView(name, np);
-
-        card.setOnFocusChangeListener((v, focused) -> {
-            v.animate().scaleX(focused ? 1.07f : 1f).scaleY(focused ? 1.07f : 1f).setDuration(120).start();
-            v.setBackground(shape(focused ? PANEL_FOCUS : PANEL, 17));
-        });
-        card.setOnClickListener(v -> launchApp(app));
-        card.setContentDescription(app.loadLabel(getPackageManager()).toString());
-        card.setLayoutParams(cp);
+    private View movieCard(Movie m){
+        LinearLayout card=vertical();card.setFocusable(true);card.setClickable(true);card.setBackground(rounded(Color.rgb(23,27,38),13));
+        card.setClipToOutline(true);
+        ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        card.addView(poster,new LinearLayout.LayoutParams(dp(142),dp(158)));loadImage(poster,m.image);
+        TextView title=text(m.title,12,WHITE,true);title.setPadding(dp(8),dp(5),dp(8),0);title.setMaxLines(1);
+        card.addView(title,new LinearLayout.LayoutParams(dp(142),dp(23)));
+        TextView meta=text(m.year+"  •  "+m.tag,9,MUTED,false);meta.setPadding(dp(8),0,dp(8),dp(4));
+        card.addView(meta,new LinearLayout.LayoutParams(dp(142),dp(20)));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(142),dp(205));p.rightMargin=dp(13);card.setLayoutParams(p);
+        card.setOnFocusChangeListener((v,f)->{v.animate().scaleX(f?1.07f:1f).scaleY(f?1.07f:1f).setDuration(130).start();v.setBackground(rounded(f?Color.rgb(54,70,99):Color.rgb(23,27,38),13));});
+        card.setOnClickListener(v->showDetails(new Feature(m.title,"",m.title+" • "+m.tag,m.image,m.year,m.tag)));
         return card;
     }
 
-    private void launchApp(ResolveInfo app) {
-        String pkg = app.activityInfo.packageName;
-        LinkedHashSet<String> updated = new LinkedHashSet<>();
-        updated.add(pkg);
-        updated.addAll(history.getStringSet("packages", new LinkedHashSet<String>()));
-        while (updated.size() > 8) updated.remove(updated.iterator().next());
-        history.edit().putStringSet("packages", updated).apply();
-        try {
-            Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
-            if (launch == null) {
-                launch = new Intent(Intent.ACTION_MAIN);
-                launch.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
-                launch.setPackage(pkg);
-            }
-            if (launch != null) startActivity(launch);
-        } catch (Exception ignored) {}
+    private void addAppRow(){
+        LinearLayout header=vertical();header.addView(text("YOUR APPS",18,WHITE,true));
+        header.addView(text("Jump straight into your streaming services",11,MUTED,false));
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.topMargin=dp(22);root.addView(header,hp);
+        HorizontalScrollView hsv=new HorizontalScrollView(this);hsv.setHorizontalScrollBarEnabled(false);
+        LinearLayout row=horizontal();row.setPadding(dp(4),dp(12),dp(10),dp(12));
+        List<ResolveInfo> apps=getApps();
+        for(ResolveInfo app:apps)row.addView(appCard(app));
+        hsv.addView(row);root.addView(hsv,new LinearLayout.LayoutParams(-1,dp(118)));
     }
 
-    private void focusSection(int index) {
-        if (page != null) page.post(() -> page.smoothScrollTo(0, dp(index == 2 ? 620 : 0)));
+    private List<ResolveInfo> getApps(){
+        PackageManager pm=getPackageManager();Intent i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+        List<ResolveInfo> a=new ArrayList<>(pm.queryIntentActivities(i,0));
+        if(a.isEmpty()){i=new Intent(Intent.ACTION_MAIN);i.addCategory(Intent.CATEGORY_LAUNCHER);a=new ArrayList<>(pm.queryIntentActivities(i,0));}
+        Collections.sort(a,(x,y)->x.loadLabel(pm).toString().compareToIgnoreCase(y.loadLabel(pm).toString()));return a;
     }
 
-    private void openSettings() {
-        try {
-            startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
-        } catch (Exception ignored) {
-            try { startActivity(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)); } catch (Exception ignoredAgain) {}
-        }
+    private View appCard(ResolveInfo app){
+        LinearLayout c=vertical();c.setGravity(Gravity.CENTER);c.setFocusable(true);c.setBackground(rounded(Color.rgb(28,34,47),13));
+        ImageView icon=new ImageView(this);try{icon.setImageDrawable(app.loadIcon(getPackageManager()));}catch(Exception e){}
+        c.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        TextView n=text(app.loadLabel(getPackageManager()).toString(),11,WHITE,true);n.setGravity(Gravity.CENTER);n.setMaxLines(1);
+        c.addView(n,new LinearLayout.LayoutParams(dp(130),dp(26)));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(130),dp(88));p.rightMargin=dp(12);c.setLayoutParams(p);
+        c.setOnFocusChangeListener((v,f)->{v.setScaleX(f?1.07f:1f);v.setScaleY(f?1.07f:1f);v.setBackground(rounded(f?Color.rgb(55,72,104):Color.rgb(28,34,47),13));});
+        c.setOnClickListener(v->{try{Intent launch=getPackageManager().getLaunchIntentForPackage(app.activityInfo.packageName);if(launch!=null)startActivity(launch);}catch(Exception ignored){}});
+        return c;
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        if (root != null) {
-            // Refresh the recent-app row when returning from an app.
-            buildHome();
-        }
+    private void selectTab(String tab){
+        if(tab.equals("APPS")){page.smoothScrollTo(0,dp(1000));}
+        else if(tab.equals("MOVIES")){page.smoothScrollTo(0,dp(410));}
+        else if(tab.equals("SHOWS")){page.smoothScrollTo(0,dp(670));}
+        else if(tab.equals("LIBRARY")){page.smoothScrollTo(0,dp(900));}
+        else page.smoothScrollTo(0,0);
     }
 
-    @Override protected void onDestroy() {
-        handler.removeCallbacks(clockTick);
-        super.onDestroy();
+    private void openTrailer(String title){
+        try{Intent i=new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query="+Uri.encode(title+" official trailer")));startActivity(i);}
+        catch(Exception e){Toast.makeText(this,"YouTube is not available",Toast.LENGTH_SHORT).show();}
     }
+
+    private void showDetails(Feature f){
+        new android.app.AlertDialog.Builder(this).setTitle(f.title)
+            .setMessage(f.year+"  •  "+f.genre+"\n\n"+f.overview)
+            .setPositiveButton("WATCH TRAILER",(d,w)->openTrailer(f.title))
+            .setNegativeButton("CLOSE",null).show();
+    }
+
+    private void loadImage(ImageView target,String address){
+        images.execute(()->{
+            Bitmap bitmap=null;HttpURLConnection connection=null;
+            try{URL url=new URL(address);connection=(HttpURLConnection)url.openConnection();connection.setConnectTimeout(10000);connection.setReadTimeout(15000);connection.setInstanceFollowRedirects(true);connection.connect();
+                try(InputStream in=connection.getInputStream()){bitmap=BitmapFactory.decodeStream(in);}
+            }catch(Exception ignored){}finally{if(connection!=null)connection.disconnect();}
+            final Bitmap result=bitmap;
+            if(result!=null&&!destroyed)runOnUiThread(()->{if(!destroyed)target.setImageBitmap(result);});
+        });
+    }
+
+    @Override protected void onResume(){super.onResume();if(root!=null){/* keep the current page and hero state */}}
+    @Override protected void onDestroy(){destroyed=true;handler.removeCallbacksAndMessages(null);images.shutdownNow();super.onDestroy();}
 }
