@@ -129,26 +129,66 @@ public class MainActivity extends Activity {
     private void buildTopBar(){
         LinearLayout top=horizontal();
         TextView logo=text("Google TV",25,WHITE,true);
-        top.addView(logo,new LinearLayout.LayoutParams(-2,dp(46)));
-        TextView mark=text("  •  ROWA EDITION",10,Color.rgb(153,181,233),true);
-        top.addView(mark);
+        top.addView(logo,new LinearLayout.LayoutParams(-2,dp(48)));
         View gap=new View(this);top.addView(gap,new LinearLayout.LayoutParams(0,1,1));
-        tabRow=horizontal();
-        String[] tabs={"FOR YOU","MOVIES","SHOWS","APPS","LIBRARY"};
-        for(int i=0;i<tabs.length;i++){
-            final String tab=tabs[i];
-            TextView item=text(tab,12,i==0?WHITE:MUTED,true); item.setGravity(Gravity.CENTER);
-            item.setPadding(dp(13),dp(8),dp(13),dp(8)); item.setFocusable(true);
-            item.setBackground(rounded(i==0?Color.rgb(50,66,94):Color.TRANSPARENT,20));
-            item.setOnFocusChangeListener((v,focus)->v.setBackground(rounded(focus?Color.rgb(50,66,94):(tab.equals("FOR YOU")?Color.rgb(50,66,94):Color.TRANSPARENT),20)));
+        LinearLayout nav=horizontal();nav.setPadding(dp(5),dp(4),dp(5),dp(4));
+        nav.setBackground(rounded(Color.rgb(34,39,51),28));
+        String[] tabs={"HOME","LIVE","FREE","SHOP","APPS"};
+        for(String tab:tabs){
+            TextView item=text(tab,12,WHITE,true);item.setGravity(Gravity.CENTER);
+            item.setPadding(dp(15),dp(9),dp(15),dp(9));item.setFocusable(true);
+            item.setBackground(rounded(tab.equals("HOME")?Color.rgb(78,91,116):Color.TRANSPARENT,22));
+            item.setOnFocusChangeListener((v,focus)->v.setBackground(rounded(focus?Color.rgb(78,91,116):(tab.equals("HOME")?Color.rgb(78,91,116):Color.TRANSPARENT),22)));
             item.setOnClickListener(v->selectTab(tab));
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(38));p.leftMargin=dp(3);tabRow.addView(item,p);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,dp(40));p.leftMargin=dp(2);p.rightMargin=dp(2);nav.addView(item,p);
         }
-        top.addView(tabRow);
-        dateClock=text("",12,MUTED,false);dateClock.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(150),dp(42));cp.leftMargin=dp(18);top.addView(dateClock,cp);
-        root.addView(top);
-        updateClock();
+        top.addView(nav);
+        TextView search=topIcon("⌕","Search");search.setOnClickListener(v->showSearch());top.addView(search);
+        TextView ambient=topIcon("◉","Ambient mode");ambient.setOnClickListener(v->showScreensaver());top.addView(ambient);
+        TextView settings=topIcon("⚙","Quick settings");settings.setOnClickListener(v->showQuickSettings());top.addView(settings);
+        TextView profile=topIcon("●","Profile and library");profile.setOnClickListener(v->showProfileMenu());top.addView(profile);
+        dateClock=text("",11,MUTED,false);dateClock.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(135),dp(42));cp.leftMargin=dp(5);top.addView(dateClock,cp);
+        root.addView(top);updateClock();
+    }
+
+    private TextView topIcon(String glyph,String label){
+        TextView t=text(glyph,22,WHITE,true);t.setGravity(Gravity.CENTER);t.setContentDescription(label);t.setFocusable(true);
+        t.setBackground(rounded(Color.TRANSPARENT,24));
+        t.setOnFocusChangeListener((v,f)->{v.setBackground(rounded(f?Color.rgb(67,78,99):Color.TRANSPARENT,24));v.setScaleX(f?1.08f:1f);v.setScaleY(f?1.08f:1f);});
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(40),dp(42));p.leftMargin=dp(2);t.setLayoutParams(p);return t;
+    }
+
+    private void showSearch(){
+        android.widget.EditText input=new android.widget.EditText(this);input.setSingleLine(true);input.setHint("Search movies, shows and apps");
+        new android.app.AlertDialog.Builder(this).setTitle("Search Google TV").setView(input)
+            .setPositiveButton("SEARCH",(d,w)->{String q=input.getText().toString().trim();if(!q.isEmpty())openTrailer(q);})
+            .setNegativeButton("CANCEL",null).show();
+    }
+
+    private void showProfileMenu(){
+        String[] options={"Switch profile","Watchlist","Library","Your services","Content preferences"};
+        new android.app.AlertDialog.Builder(this).setTitle("Profile").setItems(options,(d,which)->{
+            if(which==1||which==2)page.smoothScrollTo(0,dp(1050));
+            else if(which==3)showInfo("Your services","Streaming services installed on this TV appear in Your Apps.");
+            else if(which==4)showInfo("Content preferences","This ROWA edition uses a curated sample catalogue.");
+            else showInfo("Profiles","This launcher currently uses one local TV profile.");
+        }).show();
+    }
+
+    private void showQuickSettings(){
+        String[] options={"Display and sound","Network","Apps","About ROWA launcher"};
+        new android.app.AlertDialog.Builder(this).setTitle("Quick settings").setItems(options,(d,which)->{
+            if(which==2)page.smoothScrollTo(0,dp(900));else showInfo(options[which],"Open the TV's system Settings for this control.");
+        }).show();
+    }
+
+    private void showScreensaver(){
+        showInfo("Ambient mode","Cinematic artwork preview. Use your TV's system screensaver settings for the full device screensaver.");
+    }
+
+    private void showInfo(String title,String message){
+        new android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show();
     }
 
     private void updateClock(){
@@ -255,10 +295,9 @@ public class MainActivity extends Activity {
     }
 
     private void selectTab(String tab){
-        if(tab.equals("APPS")){page.smoothScrollTo(0,dp(1000));}
-        else if(tab.equals("MOVIES")){page.smoothScrollTo(0,dp(410));}
-        else if(tab.equals("SHOWS")){page.smoothScrollTo(0,dp(670));}
-        else if(tab.equals("LIBRARY")){page.smoothScrollTo(0,dp(900));}
+        if(tab.equals("APPS")||tab.equals("LIVE"))page.smoothScrollTo(0,dp(900));
+        else if(tab.equals("FREE"))page.smoothScrollTo(0,dp(650));
+        else if(tab.equals("SHOP"))page.smoothScrollTo(0,dp(410));
         else page.smoothScrollTo(0,0);
     }
 
