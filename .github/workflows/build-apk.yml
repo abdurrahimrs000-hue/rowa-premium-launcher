@@ -23,6 +23,6 @@ jobs:
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ROWA-Premium-Launcher-APK
+          name: ROWA-Google-TV-Style-Launcher-v2
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
