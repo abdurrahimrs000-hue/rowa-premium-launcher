@@ -1,6 +1,7 @@
 package com.rowa.premiumlauncher;
 
 import android.app.Activity;
+import android.app.role.RoleManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.content.Intent;
@@ -50,6 +51,7 @@ public class MainActivity extends Activity {
     private ImageView heroImage;
     private int heroIndex = 0;
     private boolean destroyed = false;
+    private static final int REQUEST_HOME_ROLE = 4102;
 
     private static class Feature {
         String title, subtitle, overview, image, year, genre;
@@ -93,6 +95,7 @@ public class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         prefs = getSharedPreferences("rowa_home", MODE_PRIVATE);
         buildHome();
+        handler.postDelayed(()->requestDefaultHome(),1200);
     }
 
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
@@ -183,10 +186,47 @@ public class MainActivity extends Activity {
     }
 
     private void showQuickSettings(){
-        String[] options={"Display and sound","Network","Apps","About ROWA launcher"};
+        String[] options={"Set ROWA as default Home app","Display and sound","Network","Apps","About ROWA launcher"};
         new android.app.AlertDialog.Builder(this).setTitle("Quick settings").setItems(options,(d,which)->{
-            if(which==2)page.smoothScrollTo(0,dp(900));else showInfo(options[which],"Open the TV's system Settings for this control.");
+            if(which==0)requestDefaultHome();
+            else if(which==3)page.smoothScrollTo(0,dp(900));
+            else showInfo(options[which],"Open system Settings for this control.");
         }).show();
+    }
+
+
+    private void requestDefaultHome(){
+        if(android.os.Build.VERSION.SDK_INT < 29){
+            showInfo("Default Home app","Open TV Settings → Apps → Default apps → Home app, then choose ROWA Premium Launcher.");
+            return;
+        }
+        try{
+            RoleManager roles=(RoleManager)getSystemService(ROLE_SERVICE);
+            if(roles==null || !roles.isRoleAvailable(RoleManager.ROLE_HOME)){
+                showInfo("Default Home app","This TV firmware does not expose the Android Home-app role. Open TV Settings → Apps → Default apps → Home app and select ROWA Premium Launcher if it is listed.");
+                return;
+            }
+            if(roles.isRoleHeld(RoleManager.ROLE_HOME)){
+                showInfo("Default Home app","ROWA Premium Launcher is already the default Home app.");
+                return;
+            }
+            startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME),REQUEST_HOME_ROLE);
+        }catch(Exception e){
+            showInfo("Default Home app","Open TV Settings → Apps → Default apps → Home app and select ROWA Premium Launcher. Some TV firmware blocks third-party Home apps.");
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==REQUEST_HOME_ROLE){
+            if(android.os.Build.VERSION.SDK_INT>=29){
+                RoleManager roles=(RoleManager)getSystemService(ROLE_SERVICE);
+                if(roles!=null && roles.isRoleHeld(RoleManager.ROLE_HOME))
+                    Toast.makeText(this,"ROWA is now your Home app",Toast.LENGTH_LONG).show();
+                else
+                    showInfo("Not selected","The TV did not make ROWA the default Home app. Check Settings → Apps → Default apps → Home app.");
+            }
+        }
     }
 
     private void showScreensaver(){
