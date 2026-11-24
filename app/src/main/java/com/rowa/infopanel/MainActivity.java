@@ -24,19 +24,19 @@ public class MainActivity extends Activity {
     int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     TextView label(String s,int z){TextView t=new TextView(this);t.setText(s);t.setTextColor(Color.WHITE);t.setTextSize(z);return t;}
     void build(){
-        ScrollView sc=new ScrollView(this);sc.setBackgroundColor(Color.rgb(13,18,29));
-        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(28),dp(20),dp(28),dp(30));sc.addView(root);
+        ScrollView sc=new ScrollView(this);sc.setBackgroundColor(Color.rgb(13,18,29));sc.setFocusable(false);sc.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(28),dp(20),dp(28),dp(30));root.setFocusable(false);sc.addView(root);
         TextView title=label("ROWA FLOATING INFO PANEL",25);title.setTypeface(null,1);root.addView(title);
         TextView sub=label("Clock • Date • Weather • Live network speed",15);sub.setTextColor(0xffaab6ca);root.addView(sub);
         status=label("",14);status.setPadding(0,dp(12),0,dp(8));root.addView(status);
         addLabel(root,"Weather location");
-        location=new EditText(this);location.setSingleLine(true);location.setText(p.getString("location","Savar"));location.setTextColor(Color.WHITE);location.setHintTextColor(0xff8895aa);location.setHint("e.g. Savar");location.setTextSize(17);root.addView(location,new LinearLayout.LayoutParams(-1,dp(52)));
+        location=new EditText(this);location.setSingleLine(true);location.setText(p.getString("location","Savar"));location.setTextColor(Color.WHITE);location.setHintTextColor(0xff8895aa);location.setHint("e.g. Savar");location.setTextSize(17);location.setFocusable(true);location.setFocusableInTouchMode(true);root.addView(location,new LinearLayout.LayoutParams(-1,dp(52)));
         addLabel(root,"Panel position");
-        corner=new Spinner(this);ArrayAdapter<String> ad=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,corners);corner.setAdapter(ad);corner.setSelection(p.getInt("corner",2));root.addView(corner,new LinearLayout.LayoutParams(-1,dp(48)));
+        corner=new Spinner(this);ArrayAdapter<String> ad=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,corners);corner.setAdapter(ad);corner.setSelection(p.getInt("corner",2));corner.setFocusable(true);corner.setFocusableInTouchMode(true);root.addView(corner,new LinearLayout.LayoutParams(-1,dp(48)));
         addLabel(root,"Font size");
-        size=new SeekBar(this);size.setMax(24);size.setProgress(p.getInt("size",8));root.addView(size);sizeValue=label("",14);root.addView(sizeValue);size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int v,boolean u){sizeValue.setText((12+v)+" sp");}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
+        size=new SeekBar(this);size.setMax(24);size.setProgress(p.getInt("size",8));size.setFocusable(true);size.setFocusableInTouchMode(true);root.addView(size);sizeValue=label("",14);root.addView(sizeValue);size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int v,boolean u){sizeValue.setText((12+v)+" sp");}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
         addLabel(root,"Transparency");
-        alpha=new SeekBar(this);alpha.setMax(90);alpha.setProgress(p.getInt("alpha",25));root.addView(alpha);alphaValue=label("",14);root.addView(alphaValue);alpha.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int v,boolean u){alphaValue.setText((100-v)+"% opacity");}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
+        alpha=new SeekBar(this);alpha.setMax(90);alpha.setProgress(p.getInt("alpha",25));alpha.setFocusable(true);alpha.setFocusableInTouchMode(true);root.addView(alpha);alphaValue=label("",14);root.addView(alphaValue);alpha.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int v,boolean u){alphaValue.setText((100-v)+"% opacity");}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
         sizeValue.setText((12+size.getProgress())+" sp");alphaValue.setText((100-alpha.getProgress())+"% opacity");
         CheckBox showWeather=check(root,"Show weather",p.getBoolean("weather",true));
         CheckBox showSpeed=check(root,"Show network speed",p.getBoolean("speed",true));
@@ -46,12 +46,12 @@ public class MainActivity extends Activity {
         Button start=button("START FLOATING PANEL");root.addView(start);start.setOnClickListener(v->startPanel());
         Button stop=button("STOP FLOATING PANEL");root.addView(stop);stop.setOnClickListener(v->{stopService(new Intent(this,FloatingPanelService.class));status.setText("Panel stopped.");});
         TextView note=label("Tip: allow “Display over other apps” once. Drag the panel with a mouse/touch to move it. Weather uses the entered city name. Network speed shows total TV traffic.",13);note.setTextColor(0xffaab6ca);note.setPadding(0,dp(18),0,0);root.addView(note);
-        setContentView(sc);status.setText(Settings.canDrawOverlays(this)?"Overlay permission: allowed":"Overlay permission: required");
+        setContentView(sc);status.setText(Settings.canDrawOverlays(this)?"Overlay permission: allowed":"Overlay permission: required");sc.post(()->location.requestFocus());
         root.setFocusable(true);
     }
     void addLabel(LinearLayout r,String s){TextView t=label(s,16);t.setTypeface(null,1);t.setPadding(0,dp(18),0,dp(5));r.addView(t);}
-    CheckBox check(LinearLayout r,String s,boolean val){CheckBox c=new CheckBox(this);c.setText(s);c.setTextColor(Color.WHITE);c.setTextSize(16);c.setChecked(val);r.addView(c);return c;}
-    Button button(String s){Button b=new Button(this);b.setText(s);b.setTextSize(15);b.setFocusable(true);return b;}
+    CheckBox check(LinearLayout r,String s,boolean val){CheckBox c=new CheckBox(this);c.setText(s);c.setTextColor(Color.WHITE);c.setTextSize(16);c.setChecked(val);c.setFocusable(true);c.setFocusableInTouchMode(true);c.setMinHeight(dp(48));r.addView(c);return c;}
+    Button button(String s){Button b=new Button(this);b.setText(s);b.setTextSize(15);b.setAllCaps(false);b.setFocusable(true);b.setFocusableInTouchMode(true);b.setBackground(rounded(Color.rgb(38,52,72),10));b.setOnFocusChangeListener((v,f)->v.setBackground(rounded(f?Color.rgb(65,105,153):Color.rgb(38,52,72),10)));return b;}
     void startPanel(){
         if(!Settings.canDrawOverlays(this)){Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));startActivityForResult(i,50);return;}
         saveAndStart();
