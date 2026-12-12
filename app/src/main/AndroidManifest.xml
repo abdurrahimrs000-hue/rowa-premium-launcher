@@ -7,6 +7,7 @@
     <application
         android:allowBackup="false"
         android:label="TCL Google TV"
+        android:icon="@drawable/tcl_app_icon"
         android:banner="@drawable/tcl_tv_banner"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:supportsRtl="true">
