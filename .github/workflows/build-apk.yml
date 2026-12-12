@@ -1,10 +1,10 @@
-name: Build ROWA Floating Info Panel
+name: Build ROWA Background Test APK
 on:
   push:
     branches: [ "main" ]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,6 +18,6 @@ jobs:
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: ROWA-Floating-Info-Panel
+          name: ROWA-Background-Test-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
