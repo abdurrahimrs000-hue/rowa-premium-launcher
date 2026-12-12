@@ -19,7 +19,7 @@ import java.util.*;
 
 public class MainActivity extends Activity {
  private static final int BG=0xFF080D18, PANEL=0xFF151F31, WHITE=0xFFF5F7FB, MUTED=0xFFB3BED0, BLUE=0xFF6FA8FF;
- private LinearLayout root, appGrid, favRow, recentRow;
+ private LinearLayout root, appGrid, favRow, recentRow, watchlistRow;
  private TextView clock, weather, speed;
  private SharedPreferences prefs;
  private final Handler handler=new Handler();
@@ -44,12 +44,12 @@ public class MainActivity extends Activity {
  private void buildHome(){
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
   root=new LinearLayout(this);root.setOrientation(1);root.setPadding(42,22,42,38);scroll.addView(root);
-  LinearLayout header=line();TextView brand=text("ROWA",25,WHITE,true);header.addView(brand);TextView sub=text("  CINEMA",16,BLUE,true);header.addView(sub);
+  LinearLayout header=line();TextView brand=text("TCL",27,WHITE,true);header.addView(brand);TextView sub=text("  GOOGLE TV",17,BLUE,true);header.addView(sub);
   View spacer=new View(this);header.addView(spacer,new LinearLayout.LayoutParams(0,1,1));
   clock=text("",15,WHITE,true);header.addView(clock);root.addView(header);
   LinearLayout status=line();weather=text("Weather loading…",12,MUTED,false);status.addView(weather);speed=text("   •   ↓ -- MB/s",12,MUTED,false);status.addView(speed);root.addView(status);
   LinearLayout nav=line();nav.setPadding(0,18,0,18);
-  String[] tabs={"HOME","MOVIES","SERIES","APPS"};for(String tab:tabs){TextView t=text(tab,13,tab.equals("HOME")?WHITE:MUTED,true);t.setPadding(0,0,28,0);nav.addView(t);t.setFocusable(true);t.setOnClickListener(v->{if(tab.equals("APPS")&&appGrid.getChildCount()>0)appGrid.getChildAt(0).requestFocus();else if(tab.equals("MOVIES"))findViewById(503).requestFocus();});}
+  String[] tabs={"FOR YOU","DISCOVER","MOVIES","SERIES","APPS","LIBRARY"};for(String tab:tabs){TextView t=text(tab,13,tab.equals("HOME")?WHITE:MUTED,true);t.setPadding(0,0,28,0);nav.addView(t);t.setFocusable(true);t.setOnClickListener(v->{if(tab.equals("APPS")&&appGrid.getChildCount()>0)appGrid.getChildAt(0).requestFocus();else if(tab.equals("MOVIES"))findViewById(503).requestFocus();else if(tab.equals("SERIES"))findViewById(504).requestFocus();else if(tab.equals("DISCOVER"))findViewById(502).requestFocus();else if(tab.equals("LIBRARY"))findViewById(505).requestFocus();else findViewById(501).requestFocus();});}
   root.addView(nav);
   buildHero();
   heading("TRENDING NOW");addPosterRail(0,4);
@@ -59,16 +59,16 @@ public class MainActivity extends Activity {
   heading("ALL YOUR APPS");appGrid=new LinearLayout(this);appGrid.setOrientation(1);root.addView(appGrid);
   heading("QUICK SETTINGS");LinearLayout tools=line();Button settings=action("ANDROID SETTINGS");settings.setOnClickListener(v->{try{startActivity(new Intent(Settings.ACTION_SETTINGS));}catch(Exception ignored){}});tools.addView(settings);
   Button refresh=action("REFRESH APPS");LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-2,52);rp.leftMargin=12;tools.addView(refresh,rp);refresh.setOnClickListener(v->loadApps());root.addView(tools);
-  TextView foot=text("ROWA CINEMA HOME  •  Press OK to open  •  Hold OK on an app to add to Favorites",11,0xFF718099,false);foot.setPadding(0,22,0,0);root.addView(foot);
+  TextView foot=text("TCL GOOGLE TV  •  Press OK to open apps  •  Hold OK to add or remove Favorites",11,0xFF718099,false);foot.setPadding(0,22,0,0);root.addView(foot);
   setContentView(scroll);loadApps();
  }
- private void heading(String s){TextView h=text(s,15,WHITE,true);h.setPadding(0,22,0,12);if(s.equals("MOVIES TO DISCOVER")){h.setId(503);h.setFocusable(true);}root.addView(h);}
+ private void heading(String s){TextView h=text(s,15,WHITE,true);h.setPadding(0,22,0,12);if(s.equals("TRENDING NOW")){h.setId(502);h.setFocusable(true);}if(s.equals("MOVIES TO DISCOVER")){h.setId(503);h.setFocusable(true);}if(s.equals("SERIES TO DISCOVER")){h.setId(504);h.setFocusable(true);}if(s.equals("MY WATCHLIST")){h.setId(505);h.setFocusable(true);}root.addView(h);}
  private void buildHero(){
   FrameLayout hero=new FrameLayout(this);hero.setId(501);hero.setFocusable(true);hero.setBackground(bg(0xFF1B2A43,22));
   ImageView backdrop=new ImageView(this);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);hero.addView(backdrop,new FrameLayout.LayoutParams(-1,-1));
   View shade=new View(this);GradientDrawable gradient=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xEE07101F,0xAA07101F,0x2207101F});shade.setBackground(gradient);hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout info=new LinearLayout(this);info.setOrientation(1);info.setPadding(34,28,30,26);FrameLayout.LayoutParams ip=new FrameLayout.LayoutParams(-1,-1);hero.addView(info,ip);
-  TextView eyebrow=text("ROWA SPOTLIGHT  •  FEATURED",12,0xFFBBD5FF,true);info.addView(eyebrow);
+  TextView eyebrow=text("TCL GOOGLE TV  •  FEATURED FOR YOU",12,0xFFBBD5FF,true);info.addView(eyebrow);
   TextView name=text("DUNE: PART TWO",32,WHITE,true);name.setPadding(0,12,0,5);info.addView(name);
   info.addView(text("A journey beyond imagination.",16,0xFFE0E7F1,false));
   TextView details=text("SCI-FI  •  ADVENTURE  •  2024",12,0xFFB6C5DA,true);details.setPadding(0,10,0,15);info.addView(details);
@@ -82,12 +82,12 @@ public class MainActivity extends Activity {
   for(int i=start;i<end;i++){final int index=i;LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setFocusable(true);card.setPadding(0,0,16,0);
    ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);poster.setBackground(bg(0xFF26344A,12));card.addView(poster,new LinearLayout.LayoutParams(154,218));
    TextView title=text(titles[i][0],13,WHITE,true);title.setMaxWidth(154);title.setPadding(0,8,0,2);card.addView(title);card.addView(text(titles[i][1],11,MUTED,false));
-   card.setOnClickListener(v->{TextView toast=text(titles[index][0]+"  •  Featured title",14,WHITE,true);Toast.makeText(this,titles[index][0],Toast.LENGTH_SHORT).show();});
+   card.setOnClickListener(v->{saveWatchlist(index);Toast.makeText(this,titles[index][0]+" added to Watchlist",Toast.LENGTH_SHORT).show();});
    rail.addView(card);loadImage(titles[i][2],poster);
   }
   root.addView(hs);
  }
- private void loadImage(String address,ImageView target){new Thread(()->{try{HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(true);c.setRequestProperty("User-Agent","ROWA-Cinema-Home/1.0");Bitmap b=BitmapFactory.decodeStream(c.getInputStream());c.disconnect();if(b!=null)runOnUiThread(()->target.setImageBitmap(b));}catch(Exception ignored){} }).start();}
+ private void saveWatchlist(int index){Set<String>s=new LinkedHashSet<>(prefs.getStringSet("watchlist",new HashSet<>()));String key=String.valueOf(index);if(!s.add(key))s.remove(key);prefs.edit().putStringSet("watchlist",s).apply();loadWatchlist();}\n private void loadWatchlist(){if(watchlistRow==null)return;watchlistRow.removeAllViews();Set<String>s=prefs.getStringSet("watchlist",new HashSet<>());for(String key:s){try{int i=Integer.parseInt(key);if(i>=0&&i<titles.length){Button b=action(titles[i][0]+"  ×");watchlistRow.addView(b);b.setOnClickListener(v->{saveWatchlist(i);});}}catch(Exception ignored){}}if(watchlistRow.getChildCount()==0)watchlistRow.addView(text("Select a movie poster and press OK to add it here.",13,MUTED,false));}\n private void loadImage(String address,ImageView target){new Thread(()->{try{HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(true);c.setRequestProperty("User-Agent","TCL-Google-TV/1.0");Bitmap b=BitmapFactory.decodeStream(c.getInputStream());c.disconnect();if(b!=null)runOnUiThread(()->target.setImageBitmap(b));}catch(Exception ignored){} }).start();}
  private void loadApps(){
   if(appGrid==null)return;appGrid.removeAllViews();favRow.removeAllViews();recentRow.removeAllViews();PackageManager pm=getPackageManager();Intent q=new Intent(Intent.ACTION_MAIN);q.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);List<ResolveInfo> apps=pm.queryIntentActivities(q,0);
   if(apps.isEmpty()){q.removeCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);q.addCategory(Intent.CATEGORY_LAUNCHER);apps=pm.queryIntentActivities(q,0);}
