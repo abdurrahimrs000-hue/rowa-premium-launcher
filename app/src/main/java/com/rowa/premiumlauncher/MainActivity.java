@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
   clock=text("",15,WHITE,true);header.addView(clock);root.addView(header);
   LinearLayout status=line();weather=text("Weather loading…",12,MUTED,false);status.addView(weather);speed=text("   •   ↓ -- MB/s",12,MUTED,false);status.addView(speed);root.addView(status);
   LinearLayout nav=line();nav.setPadding(0,18,0,18);
-  String[] tabs={"HOME","MOVIES","SERIES","APPS"};for(String tab:tabs){TextView t=text(tab,13,tab.equals("HOME")?WHITE:MUTED,true);t.setPadding(0,0,28,0);nav.addView(t);t.setFocusable(true);t.setOnClickListener(v->{if(tab.equals("APPS")&&appGrid.getChildCount()>0)appGrid.getChildAt(0).requestFocus();else if(tab.equals("MOVIES"))findViewById(501).requestFocus();});}
+  String[] tabs={"HOME","MOVIES","SERIES","APPS"};for(String tab:tabs){TextView t=text(tab,13,tab.equals("HOME")?WHITE:MUTED,true);t.setPadding(0,0,28,0);nav.addView(t);t.setFocusable(true);t.setOnClickListener(v->{if(tab.equals("APPS")&&appGrid.getChildCount()>0)appGrid.getChildAt(0).requestFocus();else if(tab.equals("MOVIES"))findViewById(503).requestFocus();});}
   root.addView(nav);
   buildHero();
   heading("TRENDING NOW");addPosterRail(0,4);
@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
   TextView foot=text("ROWA CINEMA HOME  •  Press OK to open  •  Hold OK on an app to add to Favorites",11,0xFF718099,false);foot.setPadding(0,22,0,0);root.addView(foot);
   setContentView(scroll);loadApps();
  }
- private void heading(String s){TextView h=text(s,15,WHITE,true);h.setPadding(0,22,0,12);root.addView(h);}
+ private void heading(String s){TextView h=text(s,15,WHITE,true);h.setPadding(0,22,0,12);if(s.equals("MOVIES TO DISCOVER")){h.setId(503);h.setFocusable(true);}root.addView(h);}
  private void buildHero(){
   FrameLayout hero=new FrameLayout(this);hero.setId(501);hero.setFocusable(true);hero.setBackground(bg(0xFF1B2A43,22));
   ImageView backdrop=new ImageView(this);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);hero.addView(backdrop,new FrameLayout.LayoutParams(-1,-1));
@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
   info.addView(text("A journey beyond imagination.",16,0xFFE0E7F1,false));
   TextView details=text("SCI-FI  •  ADVENTURE  •  2024",12,0xFFB6C5DA,true);details.setPadding(0,10,0,15);info.addView(details);
   LinearLayout buttons=line();Button browse=action("EXPLORE YOUR APPS");browse.setOnClickListener(v->{if(appGrid.getChildCount()>0)appGrid.getChildAt(0).requestFocus();});buttons.addView(browse);
-  Button more=action("VIEW COLLECTION");LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-2,52);mp.leftMargin=12;buttons.addView(more,mp);more.setOnClickListener(v->findViewById(502).requestFocus());info.addView(buttons);
+  Button more=action("VIEW COLLECTION");LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-2,52);mp.leftMargin=12;buttons.addView(more,mp);more.setOnClickListener(v->findViewById(503).requestFocus());info.addView(buttons);
   LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,310);root.addView(hero,hp);
   loadImage(titles[0][3],backdrop);
  }
