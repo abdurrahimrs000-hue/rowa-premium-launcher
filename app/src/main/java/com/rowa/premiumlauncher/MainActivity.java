@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
  private void fetchWeather(){new Thread(()->{try{
   URL u=new URL("https://api.open-meteo.com/v1/forecast?latitude=23.85&longitude=90.27&current=temperature_2m,weather_code&timezone=Asia%2FDhaka");
   HttpURLConnection c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(8000);c.setReadTimeout(8000);
-  JSONObject j=new JSONObject(new String(c.getInputStream().readAllBytes(),"UTF-8")).getJSONObject("current"); double temp=j.getDouble("temperature_2m"); int code=j.getInt("weather_code"); String desc=weatherName(code);
+  InputStream stream=c.getInputStream(); java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream(); byte[] chunk=new byte[4096]; int count; while((count=stream.read(chunk))!=-1)buffer.write(chunk,0,count); stream.close(); JSONObject j=new JSONObject(buffer.toString("UTF-8")).getJSONObject("current"); double temp=j.getDouble("temperature_2m"); int code=j.getInt("weather_code"); String desc=weatherName(code);
   c.disconnect(); runOnUiThread(()->{if(weather!=null)weather.setText(String.format(Locale.getDefault(),"Savar area  •  %.0f°C  •  %s",temp,desc));});
  }catch(Exception e){runOnUiThread(()->{if(weather!=null)weather.setText("Weather unavailable");});}}).start();}
  private String weatherName(int c){if(c==0)return "Clear";if(c<=3)return "Cloudy";if(c<=48)return "Fog";if(c<=67)return "Rain";if(c<=77)return "Snow";if(c<=82)return "Showers";if(c<=99)return "Thunderstorm";return "Weather";}
