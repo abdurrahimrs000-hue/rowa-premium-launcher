@@ -25,7 +25,7 @@ public class WallpaperView extends FrameLayout {
         image=new ImageView(context); image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setImageResource(R.drawable.wallpaper_default); addView(image,new FrameLayout.LayoutParams(-1,-1));
         info=new TextView(context); info.setTextColor(Color.WHITE); info.setTextSize(16); info.setPadding(24,14,24,14);
-        info.setText("CINEMAWALL  •  01 / 24     OK: Pause  •  ← →: Change wallpaper");
+        info.setText("CINEMAWALL  •  "+Wallpapers.TITLES[0]+"     OK: Pause  •  ← →: Change artwork");
         GradientDrawable bg=new GradientDrawable(); bg.setColor(0x99081120); bg.setCornerRadius(18); info.setBackground(bg);
         FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL); p.bottomMargin=28;
         if(controls) addView(info,p); setFocusable(true); setFocusableInTouchMode(true); handler.postDelayed(rotate,intervalMs); load();
@@ -33,7 +33,7 @@ public class WallpaperView extends FrameLayout {
     public void next(){ index=(index+1)%Wallpapers.URLS.length; load(); updateInfo(); }
     public void previous(){ index=(index-1+Wallpapers.URLS.length)%Wallpapers.URLS.length; load(); updateInfo(); }
     public void togglePause(){ paused=!paused; updateInfo(); }
-    private void updateInfo(){ info.setText("CINEMAWALL  •  "+String.format(java.util.Locale.US,"%02d / %02d",index+1,Wallpapers.URLS.length)+(paused?"  •  PAUSED":"  •  PLAYING")); }
+    private void updateInfo(){ info.setText("CINEMAWALL  •  "+Wallpapers.TITLES[index]+"  •  "+String.format(java.util.Locale.US,"%02d / %02d",index+1,Wallpapers.URLS.length)+(paused?"  •  PAUSED":"  •  PLAYING")); }
     private void load(){ final int requested=index; worker.execute(()->{ Bitmap bmp=null; try{
         HttpURLConnection c=(HttpURLConnection)new URL(Wallpapers.URLS[requested]).openConnection(); c.setConnectTimeout(10000); c.setReadTimeout(15000); c.setInstanceFollowRedirects(true); c.connect();
         if(c.getResponseCode()==200) bmp=BitmapFactory.decodeStream(c.getInputStream()); c.disconnect();
