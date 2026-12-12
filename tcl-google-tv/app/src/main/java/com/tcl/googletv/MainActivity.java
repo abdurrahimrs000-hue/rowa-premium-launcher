@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
   LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
   LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
   void pad(View v,int a,int b,int c,int d){v.setPadding(dp(a),dp(b),dp(c),dp(d));}
+  Runnable tick = new Runnable(){ @Override public void run(){ if(clock!=null) clock.setText(new SimpleDateFormat("EEE, dd MMM   h:mm a",Locale.getDefault()).format(new Date())); handler.postDelayed(this,30000); } };
   @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().getDecorView().setSystemUiVisibility(5894|1024|512);build();handler.post(tick);}
   void build(){
     root=col();root.setBackgroundColor(bg);setContentView(root);
@@ -46,7 +47,7 @@ public class MainActivity extends Activity {
     sectionHeader("Because you watched","More to discover");posterRow(new String[]{"Oppenheimer","Top Gun: Maverick","Planet Earth","Sherlock","The Last of Us"});
   }
   void hero(){
-    LinearLayout card=col();card.setBackground(new GradientDrawable(GradientDrawable.Orientation.BR_TL,new int[]{Color.rgb(44,67,111),Color.rgb(19,28,47),Color.rgb(38,35,62)}));card.setCornerRadius(dp(20));pad(card,30,22,30,22);content.addView(card,new LinearLayout.LayoutParams(-1,dp(236)));
+    LinearLayout card=col();GradientDrawable heroBg=new GradientDrawable(GradientDrawable.Orientation.BR_TL,new int[]{Color.rgb(44,67,111),Color.rgb(19,28,47),Color.rgb(38,35,62)});heroBg.setCornerRadius(dp(20));card.setBackground(heroBg);pad(card,30,22,30,22);content.addView(card,new LinearLayout.LayoutParams(-1,dp(236)));
     TextView tag=text("FEATURED  •  ENTERTAINMENT",13,Color.rgb(190,210,255),true);card.addView(tag);
     heroTitle=text("Discover something\namazing tonight",31,white,true);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,dp(88));hp.topMargin=dp(10);card.addView(heroTitle,hp);
     heroSub=text("Movies, series and apps gathered in one place.",16,muted,false);card.addView(heroSub);
