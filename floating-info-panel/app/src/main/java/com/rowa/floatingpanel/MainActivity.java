@@ -2,60 +2,47 @@ package com.rowa.floatingpanel;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.widget.*;
 
 public class MainActivity extends Activity {
-    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
-    private GradientDrawable bg(int color, int stroke) {
-        GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(12));
-        if (stroke != 0) d.setStroke(dp(2), stroke); return d;
-    }
-    private TextView item(String text, Runnable action) {
-        TextView v = new TextView(this); v.setText(text); v.setTextColor(Color.WHITE); v.setTextSize(18);
-        v.setPadding(dp(18), dp(14), dp(18), dp(14)); v.setFocusable(true); v.setClickable(true);
-        v.setBackground(bg(0xff17243a, 0xff34445f));
-        v.setOnFocusChangeListener((view, focused) -> {
-            view.setBackground(bg(focused ? 0xff174a80 : 0xff17243a, focused ? 0xff55b7ff : 0xff34445f));
-            ((TextView)view).setTextColor(focused ? 0xffffffff : 0xffe7edf7);
-        });
-        v.setOnClickListener(view -> action.run()); return v;
-    }
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        getWindow().getDecorView().setBackgroundColor(0xff08111f);
-        LinearLayout page = new LinearLayout(this); page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(30),dp(24),dp(30),dp(24));
-        TextView title = new TextView(this); title.setText("ROWA  /  FLOATING INFO PANEL"); title.setTextColor(Color.WHITE); title.setTextSize(23); title.setPadding(0,0,0,dp(8)); page.addView(title);
-        TextView sub = new TextView(this); sub.setText("Version 2.0  •  Android TV"); sub.setTextColor(0xff9fb1c9); sub.setTextSize(14); sub.setPadding(0,0,0,dp(20)); page.addView(sub);
-        page.addView(item("Start floating clock & weather", () -> startPanel()));
+    private android.content.SharedPreferences prefs;
+    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
+    private LinearLayout page;
+    private TextView label(String s){TextView t=new TextView(this);t.setText(s);t.setTextColor(0xffe8eef8);t.setTextSize(16);t.setPadding(0,dp(10),0,dp(4));return t;}
+    private void line(){View v=new View(this);v.setBackgroundColor(0xff26364c);page.addView(v,new LinearLayout.LayoutParams(-1,dp(1)));}
+    private void toggle(String title,String key,boolean def){Switch s=new Switch(this);s.setText(title);s.setTextColor(Color.WHITE);s.setTextSize(16);s.setPadding(0,dp(8),0,dp(8));s.setChecked(prefs.getBoolean(key,def));s.setOnCheckedChangeListener((b,on)->save(key,on));page.addView(s);}
+    private void save(String k,Object v){prefs.edit().putString(k,String.valueOf(v)).apply(); if(k.equals("autostart"))return; }
+    private void choice(String title,String key,String[] values,String def){page.addView(label(title));Spinner sp=new Spinner(this);ArrayAdapter<String>a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,values);sp.setAdapter(a);String cur=prefs.getString(key,def);int ix=0;for(int i=0;i<values.length;i++)if(values[i].equals(cur))ix=i;sp.setSelection(ix);sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?>p){}public void onItemSelected(android.widget.AdapterView<?>p,View v,int pos,long id){save(key,values[pos]);}});page.addView(sp);}
+    private void slider(String title,String key,int min,int max,int def){page.addView(label(title));SeekBar b=new SeekBar(this);b.setMax(max-min);b.setProgress(prefs.getInt(key,def)-min);TextView val=label(String.valueOf(b.getProgress()+min));page.addView(b);page.addView(val);b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}public void onProgressChanged(SeekBar s,int p,boolean u){val.setText(String.valueOf(p+min));if(u)prefs.edit().putInt(key,p+min).apply();}});}
+    private TextView button(String text,Runnable r){TextView t=new TextView(this);t.setText(text);t.setTextColor(Color.WHITE);t.setTextSize(17);t.setGravity(Gravity.CENTER);t.setPadding(dp(14),dp(13),dp(14),dp(13));GradientDrawable d=new GradientDrawable();d.setColor(0xff174a80);d.setCornerRadius(dp(10));t.setBackground(d);t.setFocusable(true);t.setOnClickListener(v->r.run());return t;}
+    @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("panel",MODE_PRIVATE);getWindow().getDecorView().setBackgroundColor(0xff08111f);page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(24),dp(18),dp(24),dp(24));ScrollView sc=new ScrollView(this);sc.addView(page);
+        TextView h=label("ROWA  •  FLOATING INFO PANEL");h.setTextSize(22);page.addView(h);page.addView(label("Compact single-line overlay settings"));
+        toggle("Clock দেখাবে","clock",true);toggle("Date দেখাবে","date",true);toggle("Weather দেখাবে","weather",true);toggle("Internet speed দেখাবে","speed",true);line();
+        slider("Font size (10–24 sp)","fontsize",10,24,13);
+        choice("Font style","font",new String[]{"Default","Sans","Serif","Monospace"},"Default");
+        choice("Text color","textcolor",new String[]{"White","Warm White","Cyan","Green","Yellow"},"White");
+        toggle("Bold text","bold",false);
+        slider("Text opacity (20–100%)","textalpha",20,100,90);
+        slider("Background opacity (0 = transparent)","bgalpha",0,35,0);
+        choice("Speed unit","unit",new String[]{"Mbps","MB/s"},"Mbps");
+        choice("Bar position","position",new String[]{"Top right","Top left","Bottom right","Bottom left"},"Top right");
+        page.addView(label("নেট স্পিড: Upload + Download traffic-এর সম্মিলিত live rate।"));
+        page.addView(button("START / APPLY PANEL",()->startPanel()));
         page.addView(space());
-        page.addView(item("Open overlay permission", () -> {
-            if (android.os.Build.VERSION.SDK_INT >= 23) startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-        }));
+        page.addView(button("STOP PANEL",()->stopService(new Intent(this,OverlayService.class))));
         page.addView(space());
-        page.addView(item("Stop floating panel", () -> stopService(new Intent(this, OverlayService.class))));
-        page.addView(space());
-        TextView note = new TextView(this); note.setText("Weather source: Open-Meteo  •  Weather location: Jahangirnagar University, Savar\nAfter allowing display-over-other-apps, select Start. Boot auto-start works after permission is granted."); note.setTextColor(0xffa8b6c9); note.setTextSize(14); note.setPadding(0,dp(10),0,0); page.addView(note);
-        setContentView(page);
-        if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-            // Permission is requested only after the user selects the permission row.
-        }
+        page.addView(button("OVERLAY PERMISSION",()->{if(Build.VERSION.SDK_INT>=23)startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName())));}));
+        TextView note=label("টিভি চালু হলে auto-start চেষ্টা করবে। ROWA firmware-এর battery/background restriction থাকলে সেটিংস থেকে অনুমতি দিতে হতে পারে।");note.setTextSize(13);page.addView(note);setContentView(sc);
     }
-    private View space() { View v=new View(this); v.setLayoutParams(new LinearLayout.LayoutParams(1,dp(10))); return v; }
-    private void startPanel() {
-        if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-            return;
-        }
-        Intent i = new Intent(this, OverlayService.class);
-        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-    }
+    private View space(){View v=new View(this);v.setLayoutParams(new LinearLayout.LayoutParams(1,dp(12)));return v;}
+    private void startPanel(){if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(this)){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));return;}Intent i=new Intent(this,OverlayService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}
 }
