@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
         page.addView(space());
         page.addView(item("Stop floating panel", () -> stopService(new Intent(this, OverlayService.class))));
         page.addView(space());
-        TextView note = new TextView(this); note.setText("Weather source: Open-Meteo  •  Default location: Savar, Bangladesh\nAfter allowing display-over-other-apps, select Start. Boot auto-start works after permission is granted."); note.setTextColor(0xffa8b6c9); note.setTextSize(14); note.setPadding(0,dp(10),0,0); page.addView(note);
+        TextView note = new TextView(this); note.setText("Weather source: Open-Meteo  •  Weather location: Jahangirnagar University, Savar\nAfter allowing display-over-other-apps, select Start. Boot auto-start works after permission is granted."); note.setTextColor(0xffa8b6c9); note.setTextSize(14); note.setPadding(0,dp(10),0,0); page.addView(note);
         setContentView(page);
         if (android.os.Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
             // Permission is requested only after the user selects the permission row.
