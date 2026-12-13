@@ -5,10 +5,12 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.TrafficStats;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -18,8 +20,6 @@ import android.view.WindowManager;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.animation.ObjectAnimator;
-import android.animation.PropertyValuesHolder;
 import org.json.JSONObject;
 import java.net.URL;
 import java.net.HttpURLConnection;
@@ -30,87 +30,19 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class OverlayService extends Service {
-    private WindowManager wm; private View panel; private TextView clock, date, weather;
-    private final Handler handler = new Handler(); private final ExecutorService io = Executors.newSingleThreadExecutor();
-    private final Runnable ticker = new Runnable() { public void run() { updateClock(); handler.postDelayed(this,1000); } };
-    private String condition = "Loading weather"; private String symbol = "⌛"; private String temp = "--°";
-    private boolean fetching = false;
-
-    @Override public void onCreate() {
-        super.onCreate(); startForeground(17, notification());
-        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) { stopSelf(); return; }
-        wm = (WindowManager)getSystemService(WINDOW_SERVICE); buildPanel(); updateClock(); handler.post(ticker); fetchWeather();
-        handler.postDelayed(new Runnable(){ public void run(){ fetchWeather(); handler.postDelayed(this,30*60*1000L); }},30*60*1000L);
-    }
-    private Notification notification() {
-        String channel="rowa_float_panel";
-        if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel c=new NotificationChannel(channel,"Floating Info Panel",NotificationManager.IMPORTANCE_LOW);
-            ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(c);
-        }
-        if (Build.VERSION.SDK_INT >= 26) return new Notification.Builder(this,channel).setContentTitle("ROWA Floating Info Panel").setContentText("Clock and weather overlay is running").setSmallIcon(android.R.drawable.ic_menu_today).build();
-        return new Notification.Builder(this).setContentTitle("ROWA Floating Info Panel").setContentText("Clock and weather overlay is running").setSmallIcon(android.R.drawable.ic_menu_today).build();
-    }
-    private GradientDrawable rounded() { GradientDrawable d=new GradientDrawable(); d.setColor(0xd91a2638); d.setCornerRadius(24); d.setStroke(2,0x665e8fbe); return d; }
-    private void buildPanel() {
-        LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(22,14,22,14); box.setBackground(rounded());
-        clock=new TextView(this); clock.setTextColor(Color.WHITE); clock.setTextSize(25); clock.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        date=new TextView(this); date.setTextColor(0xffd4deeb); date.setTextSize(13);
-        weather=new TextView(this); weather.setTextColor(Color.WHITE); weather.setTextSize(16);
-        box.addView(clock); box.addView(date); box.addView(weather); panel=box;
-        WindowManager.LayoutParams p=new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,
-            Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
-        p.gravity=Gravity.TOP|Gravity.RIGHT; p.x=28; p.y=34;
-        try { wm.addView(panel,p); } catch(Exception ignored) {}
-        animateWeather();
-    }
-    private void animateWeather() {
-        if(weather==null) return;
-        ObjectAnimator a=ObjectAnimator.ofPropertyValuesHolder(weather,
-            PropertyValuesHolder.ofFloat(View.ALPHA,0.78f,1f,0.78f),
-            PropertyValuesHolder.ofFloat(View.SCALE_X,0.97f,1.03f,0.97f));
-        a.setDuration(2600); a.setRepeatCount(ObjectAnimator.INFINITE); a.start();
-    }
-    private void updateClock() {
-        if(clock==null) return;
-        Date now=new Date();
-        clock.setText(new SimpleDateFormat("hh:mm:ss a",Locale.getDefault()).format(now));
-        date.setText(new SimpleDateFormat("EEEE, dd MMMM yyyy",Locale.getDefault()).format(now));
-        weather.setText(symbol+"  "+temp+"   "+condition);
-    }
-    private void fetchWeather() {
-        if(fetching) return; fetching=true;
-        io.execute(() -> {
-            HttpURLConnection c=null;
-            try {
-                URL u=new URL("https://api.open-meteo.com/v1/forecast?latitude=23.88266&longitude=90.26645&current=temperature_2m,weather_code,is_day&timezone=Asia%2FDhaka");
-                c=(HttpURLConnection)u.openConnection(); c.setConnectTimeout(10000); c.setReadTimeout(10000); c.setRequestMethod("GET");
-                StringBuilder s=new StringBuilder(); java.io.BufferedReader r=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()));
-                String line; while((line=r.readLine())!=null)s.append(line); r.close();
-                JSONObject current=new JSONObject(s.toString()).getJSONObject("current");
-                double t=current.getDouble("temperature_2m"); int code=current.getInt("weather_code"); boolean day=current.optInt("is_day",1)==1;
-                String[] w=mapWeather(code,day);
-                temp=Math.round(t)+"°C"; condition=w[0]; symbol=w[1];
-            } catch(Exception e) { condition="Weather unavailable"; symbol="🌐"; }
-            finally { if(c!=null)c.disconnect(); fetching=false; handler.post(this::updateClock); }
-        });
-    }
-    private String[] mapWeather(int c, boolean day) {
-        if(c==0) return new String[]{day?"Sunny":"Clear night",day?"☀️":"🌙"};
-        if(c==1) return new String[]{day?"Mostly clear":"Mostly clear night",day?"🌤️":"🌙"};
-        if(c==2) return new String[]{"Partly cloudy","⛅"};
-        if(c==3) return new String[]{"Overcast","☁️"};
-        if(c==45||c==48) return new String[]{"Fog / Mist","🌫️"};
-        if(c>=51&&c<=57) return new String[]{"Drizzle","🌦️"};
-        if(c>=61&&c<=67) return new String[]{"Rain","🌧️"};
-        if(c>=71&&c<=77) return new String[]{"Snow","❄️"};
-        if(c>=80&&c<=82) return new String[]{"Rain showers","🌦️"};
-        if(c==85||c==86) return new String[]{"Snow showers","🌨️"};
-        if(c>=95) return new String[]{"Thunderstorm","⛈️"};
-        return new String[]{"Cloudy","☁️"};
-    }
-    @Override public int onStartCommand(Intent i,int flags,int id){ return START_STICKY; }
-    @Override public void onDestroy(){ handler.removeCallbacksAndMessages(null); if(panel!=null&&wm!=null)try{wm.removeView(panel);}catch(Exception ignored){}; io.shutdownNow(); super.onDestroy(); }
-    @Override public IBinder onBind(Intent i){ return null; }
+    private WindowManager wm; private View panel; private TextView info;
+    private final Handler handler=new Handler(); private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private SharedPreferences prefs; private String symbol="☀",temp="--°C"; private boolean fetching=false;
+    private long lastRx,lastTx,lastTime; private double rate=0;
+    private final Runnable ticker=new Runnable(){public void run(){refresh();handler.postDelayed(this,1000);}};
+    @Override public void onCreate(){super.onCreate();prefs=getSharedPreferences("panel",MODE_PRIVATE);startForeground(17,notification());if(Build.VERSION.SDK_INT>=23&&!Settings.canDrawOverlays(this)){stopSelf();return;}wm=(WindowManager)getSystemService(WINDOW_SERVICE);buildPanel();lastRx=TrafficStats.getTotalRxBytes();lastTx=TrafficStats.getTotalTxBytes();lastTime=System.currentTimeMillis();handler.post(ticker);fetchWeather();handler.postDelayed(new Runnable(){public void run(){fetchWeather();handler.postDelayed(this,30*60*1000L);}},30*60*1000L);}
+    private Notification notification(){String ch="rowa_float_panel";if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel(ch,"Floating Info Panel",NotificationManager.IMPORTANCE_LOW);((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(c);return new Notification.Builder(this,ch).setContentTitle("ROWA Floating Info Panel").setContentText("Compact information bar is running").setSmallIcon(android.R.drawable.ic_menu_info_details).build();}return new Notification.Builder(this).setContentTitle("ROWA Floating Info Panel").setContentText("Compact information bar is running").setSmallIcon(android.R.drawable.ic_menu_info_details).build();}
+    private int color(){String c=prefs.getString("textcolor","White");if(c.equals("Cyan"))return 0xff42d9ff;if(c.equals("Green"))return 0xff8cff9b;if(c.equals("Yellow"))return 0xffffdf70;if(c.equals("Warm White"))return 0xfffff1dc;return Color.WHITE;}
+    private void buildPanel(){LinearLayout box=new LinearLayout(this);box.setOrientation(0);box.setGravity(Gravity.CENTER_VERTICAL);box.setPadding(5,2,5,2);int a=prefs.getInt("bgalpha",0)*255/100;GradientDrawable bg=new GradientDrawable();bg.setColor(Color.argb(a,10,16,26));bg.setCornerRadius(5);box.setBackground(bg);info=new TextView(this);info.setSingleLine(true);info.setTextSize(prefs.getInt("fontsize",13));info.setTextColor(color());info.setAlpha(prefs.getInt("textalpha",90)/100f);String f=prefs.getString("font","Default");Typeface face=f.equals("Serif")?Typeface.SERIF:f.equals("Monospace")?Typeface.MONOSPACE:f.equals("Sans")?Typeface.SANS_SERIF:Typeface.DEFAULT;info.setTypeface(face,prefs.getBoolean("bold",false)?Typeface.BOLD:Typeface.NORMAL);box.addView(info);panel=box;WindowManager.LayoutParams p=new WindowManager.LayoutParams(-2,-2,Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);String pos=prefs.getString("position","Top right");p.gravity=(pos.startsWith("Bottom")?Gravity.BOTTOM:Gravity.TOP)|(pos.endsWith("left")?Gravity.LEFT:Gravity.RIGHT);p.x=16;p.y=18;try{wm.addView(panel,p);}catch(Exception ignored){}}
+    private void refresh(){if(info==null)return;long now=System.currentTimeMillis(),rx=TrafficStats.getTotalRxBytes(),tx=TrafficStats.getTotalTxBytes();if(rx>=0&&tx>=0&&lastRx>=0&&lastTx>=0&&now>lastTime){rate=((rx-lastRx)+(tx-lastTx))*1000.0/(now-lastTime);}lastRx=rx;lastTx=tx;lastTime=now;StringBuilder s=new StringBuilder();if(prefs.getBoolean("clock",true))s.append(new SimpleDateFormat("hh:mm a",Locale.getDefault()).format(new Date()));if(prefs.getBoolean("date",true))add(s,new SimpleDateFormat("EEE, dd MMM",Locale.getDefault()).format(new Date()));if(prefs.getBoolean("weather",true))add(s,symbol+" "+temp);if(prefs.getBoolean("speed",true)){double v=rate/(prefs.getString("unit","Mbps").equals("MB/s")?1024.0*1024.0:125000.0);add(s,String.format(Locale.US,"%.1f %s",v,prefs.getString("unit","Mbps")));}info.setText(s.toString());}
+    private void add(StringBuilder s,String v){if(s.length()>0)s.append("   |   ");s.append(v);}
+    private void fetchWeather(){if(fetching)return;fetching=true;io.execute(()->{HttpURLConnection c=null;try{URL u=new URL("https://api.open-meteo.com/v1/forecast?latitude=23.88266&longitude=90.26645&current=temperature_2m,weather_code&timezone=Asia%2FDhaka");c=(HttpURLConnection)u.openConnection();c.setConnectTimeout(8000);c.setReadTimeout(8000);JSONObject j=new JSONObject(new String(c.getInputStream().readAllBytes(),"UTF-8")).getJSONObject("current");temp=Math.round(j.getDouble("temperature_2m"))+"°C";int code=j.getInt("weather_code");symbol=code==0?"☀":code<3?"⛅":code<50?"☁":code<70?"🌦":"🌧";}catch(Exception ignored){}finally{if(c!=null)c.disconnect();fetching=false;handler.post(this::refresh);}});}
+    @Override public int onStartCommand(Intent i,int f,int id){if(panel!=null){try{wm.removeView(panel);}catch(Exception ignored){}buildPanel();refresh();}return START_STICKY;}
+    @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);if(panel!=null&&wm!=null)try{wm.removeView(panel);}catch(Exception ignored){}io.shutdownNow();super.onDestroy();}
+    @Override public IBinder onBind(Intent i){return null;}
 }
