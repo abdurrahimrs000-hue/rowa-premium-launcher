@@ -84,7 +84,7 @@ public class OverlayService extends Service {
         io.execute(() -> {
             HttpURLConnection c=null;
             try {
-                URL u=new URL("https://api.open-meteo.com/v1/forecast?latitude=23.8583&longitude=90.2667&current=temperature_2m,weather_code,is_day&timezone=Asia%2FDhaka");
+                URL u=new URL("https://api.open-meteo.com/v1/forecast?latitude=23.88266&longitude=90.26645&current=temperature_2m,weather_code,is_day&timezone=Asia%2FDhaka");
                 c=(HttpURLConnection)u.openConnection(); c.setConnectTimeout(10000); c.setReadTimeout(10000); c.setRequestMethod("GET");
                 StringBuilder s=new StringBuilder(); java.io.BufferedReader r=new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream()));
                 String line; while((line=r.readLine())!=null)s.append(line); r.close();
